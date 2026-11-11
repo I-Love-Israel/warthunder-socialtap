@@ -17,5 +17,5 @@ Copy-Item (Join-Path $root "dist\$name.exe") $exe -Force
 # Start with Windows (current user only, no admin rights needed).
 Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name $name -Value "`"$exe`""
 
-Start-Process $exe
+Start-Process $exe -WindowStyle Hidden
 "Installed to $exe, registered for startup, and started."

@@ -27,6 +27,8 @@ namespace WarThunderSocialTap
         string mapName;
         DateTime lastMapTry = DateTime.MinValue;
         readonly List<PendingMap> pending = new List<PendingMap>();
+        readonly BattleDetails details = new BattleDetails();
+        string missionKey;
 
         // publish state
         string lastSentKey;
@@ -43,13 +45,16 @@ namespace WarThunderSocialTap
         /// <summary>Runs one cycle. Returns how many seconds to wait before the next one.</summary>
         public int Tick()
         {
-            DateTime now = DateTime.Now;
             TelemetrySnapshot snap = Telemetry.Read();
+            DateTime now = DateTime.Now;
 
             if (snap.Reachable && snap.InBattle)
             {
                 missedTicks = 0;
+                if (inBattle && missionKey != null && snap.MissionKey != null && missionKey != snap.MissionKey)
+                    EndBattle(now);
                 if (!inBattle) StartBattle(now);
+                if (snap.MissionKey != null) missionKey = snap.MissionKey;
                 IdentifyMap(now);
                 double? br = BrTable.Lookup(snap.VehicleId);
                 // Keep the highest BR used this battle, so a low-BR backup doesn't change the readout.
@@ -63,6 +68,8 @@ namespace WarThunderSocialTap
             }
 
             LearnPendingMaps(now);
+            foreach (ScreenReading reading in GameScreen.TakeReadings()) details.ObserveScreen(reading, now, inBattle);
+            if (snap.InBattle) details.ObserveVehicle(snap.VehicleId);
 
             string title = null, subtitle = null, state;
             if (!snap.Reachable)
@@ -77,13 +84,14 @@ namespace WarThunderSocialTap
                 subtitle = "In battle";
                 if (mapName != null) subtitle += " on " + mapName;
                 subtitle += Dot + "Playing for " + FormatDuration(now - sessionStart);
+                subtitle = details.Subtitle(subtitle, now, true);
                 state = "In battle" + (maxBr.HasValue ? ", BR " + maxBr.Value.ToString("0.0", CultureInfo.InvariantCulture) : "") +
                         (mapName != null ? ", " + mapName : "");
             }
             else
             {
                 title = "War Thunder";
-                subtitle = "Idle";
+                subtitle = details.Subtitle("Idle", now, false);
                 state = "Idle";
             }
 
@@ -102,6 +110,8 @@ namespace WarThunderSocialTap
         void StartBattle(DateTime now)
         {
             inBattle = true;
+            details.BeginBattle(now);
+            missionKey = null;
             battleStart = now;
             if ((now - lastBattleEnd).TotalMinutes > Config.SessionGapMinutes) sessionStart = now;
             maxBr = null;
@@ -114,6 +124,8 @@ namespace WarThunderSocialTap
         void EndBattle(DateTime now)
         {
             inBattle = false;
+            details.EndBattle();
+            missionKey = null;
             missedTicks = 0;
             lastBattleEnd = now;
             if (mapHash != null && mapName == null)

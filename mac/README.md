@@ -3,6 +3,9 @@
 Same card as the Windows app (BR, map, play time, "Idle" in the hangar), as a background app that
 starts when you log in. It has no menu bar icon; it just runs quietly.
 
+The Windows-only automatic scoreboard/lineup screen reader and used-vehicle list are not part of
+this macOS version.
+
 > This version was written on Windows and has **not been run on a Mac yet**. If something doesn't
 > work, the log at `~/Library/Application Support/WarThunderSocialTap/app.log` says why.
 

@@ -96,6 +96,8 @@ namespace WarThunderSocialTap
             Log.Write("App started" + (SocialTap.DryRun ? " (not connected to SocialTap yet - nothing will be sent)" : ""));
             BrTable.Load();
             MapLearner.Load();
+            VehicleNames.Load();
+            GameScreen.Start();
             while (true)
             {
                 int wait = Config.PollSeconds;
@@ -132,6 +134,7 @@ namespace WarThunderSocialTap
         void Quit()
         {
             stopEvent.Set();
+            GameScreen.Stop();
             worker.Join(4000);
             try { tracker.Shutdown(); } catch { }
             tray.Visible = false;
