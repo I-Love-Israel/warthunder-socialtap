@@ -18,6 +18,13 @@ namespace WarThunderSocialTap
     /// </summary>
     static class OAuth
     {
+        internal static string DeviceName(string value)
+        {
+            string name = System.Text.RegularExpressions.Regex.Replace(value ?? "", @"[^A-Za-z0-9._()-]+", " ").Trim();
+            if (name.Length > 64) name = name.Substring(0,64).TrimEnd();
+            return System.Text.RegularExpressions.Regex.IsMatch(name,"[A-Za-z0-9]") ? name : "Windows PC";
+        }
+
         // Register exactly this as the callback / redirect URL of your SocialTap OAuth client.
         public const string RedirectUri = "http://127.0.0.1:8765/callback";
         const int Port = 8765;
@@ -45,7 +52,7 @@ namespace WarThunderSocialTap
         {
             if (generation != mine) return "";
             string clientId = SocialTap.ClientId;
-            if (string.IsNullOrEmpty(clientId)) return "No Client ID yet. Put it in src/Secrets.cs and run install.ps1 again.";
+            if (string.IsNullOrEmpty(clientId)) return "Save your SocialTap public client ID in client-id.txt next to the app.";
 
             string verifier = Base64Url(RandomBytes(32));
             string challenge;
@@ -65,7 +72,8 @@ namespace WarThunderSocialTap
                              "&scope=" + Uri.EscapeDataString(Scope) +
                              "&state=" + state +
                              "&code_challenge=" + challenge +
-                             "&code_challenge_method=S256";
+                             "&code_challenge_method=S256" +
+                             "&device_name=" + Uri.EscapeDataString(DeviceName(Environment.MachineName));
                 if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WTST_NO_BROWSER"))) Process.Start(url);
                 else Log.Write("Authorize URL: " + url);
                 Log.Write("Login started - waiting for SocialTap to redirect back");

@@ -17,7 +17,27 @@ namespace WarThunderSocialTap
 
         public static readonly string BaseUrl = InitBase();
 
-        public static string ClientId { get { return Secrets.ClientId; } }
+        // The public build ships without a personal configuration. Only a
+        // public OAuth client identifier belongs in this adjacent file.
+        public static string ClientId
+        {
+            get
+            {
+                if (!string.IsNullOrWhiteSpace(Secrets.ClientId)) return Secrets.ClientId;
+                try
+                {
+                    string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "client-id.txt");
+                    if (File.Exists(path) && new FileInfo(path).Length <= 256)
+                    {
+                        string id = File.ReadAllText(path).Trim();
+                        if (System.Text.RegularExpressions.Regex.IsMatch(id, @"^stu_[a-zA-Z0-9_-]+$")) return id;
+                    }
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                return "";
+            }
+        }
 
         static string TokenPath { get { return Paths.In("tokens.dat"); } }
 

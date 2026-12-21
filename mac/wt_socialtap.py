@@ -27,6 +27,16 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
+
+def oauth_device_name():
+    try:
+        host = re.sub(r"\.local$", "", socket.gethostname())
+    except OSError:
+        host = ""
+    label = re.sub(r"[^A-Za-z0-9._()-]+", " ", host).strip()[:64].rstrip()
+    return label if re.search(r"[A-Za-z0-9]", label) else "Mac"
+
+
 HERE = Path(__file__).resolve().parent
 DATA = Path.home() / "Library" / "Application Support" / "WarThunderSocialTap"
 
@@ -399,7 +409,7 @@ class SocialTap:
         url = SOCIALTAP + "/api/oauth/authorize?" + urllib.parse.urlencode({
             "response_type": "code", "client_id": self.client_id, "redirect_uri": REDIRECT_URI,
             "scope": SCOPE, "state": state, "code_challenge": challenge,
-            "code_challenge_method": "S256"})
+            "code_challenge_method": "S256", "device_name": oauth_device_name()})
         print("Opening SocialTap in your browser. If nothing opens, go to:\n" + url)
         webbrowser.open(url)
         code, error = None, None
