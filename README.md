@@ -53,6 +53,8 @@ and rebuild to use only the local web interface and saved replays.
 
 ## Install
 
+For the Windows release executable, complete step 1, then save only the public OAuth client ID in `client-id.txt` next to the executable. Launch it and continue at step 4. The Windows and Mac apps include your computer name when requesting consent, so you can identify each device under Authorized apps.
+
 Requires Windows 10/11. Nothing else to install – it compiles with the C# compiler built into Windows.
 
 1. Create an OAuth client on SocialTap with:

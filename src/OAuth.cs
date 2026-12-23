@@ -52,7 +52,7 @@ namespace WarThunderSocialTap
         {
             if (generation != mine) return "";
             string clientId = SocialTap.ClientId;
-            if (string.IsNullOrEmpty(clientId)) return "No Client ID yet. Put it in src/Secrets.cs and run install.ps1 again.";
+            if (string.IsNullOrEmpty(clientId)) return "Save your SocialTap public client ID in client-id.txt next to the app.";
 
             string verifier = Base64Url(RandomBytes(32));
             string challenge;
