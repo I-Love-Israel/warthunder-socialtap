@@ -5,44 +5,47 @@ A tiny Windows tray app that shows what you're doing in War Thunder as an activi
 
 | You are…                | Card title              | Card subtitle                               |
 | ----------------------- | ----------------------- | ------------------------------------------- |
-| In a battle             | `War Thunder · BR 9.0`  | `In battle on Normandy · Playing for 1h 05m · Team: #3 (last seen) · Lineup seen: M1A1, M3A3 Bradley · Used: M1A1` |
-| In the hangar / menus   | `War Thunder`           | `Idle`                                      |
+| In a battle             | `War Thunder · BR 10.7` | `In battle on Aral Sea · Playing for 1h 05m · Lineup: XM800T, M1128, XM246, M3A3 Bradley, A-10A` |
+| In a test drive         | `War Thunder`           | `Test drive · Playing for 1h 05m`           |
+| In the hangar / menus   | `War Thunder`           | `Idle · Last battle: #3 on team on Aral Sea · Playing for 1h 05m` |
 | Not running War Thunder | *(card is removed)*     |                                             |
 
-- **BR** – the battle rating of the highest-rated vehicle you've used in the current battle.
-- **Playing for** – how long your current play session has lasted. Short breaks in the hangar
-  (under 20 minutes) don't reset it.
-- **Map** – the game doesn't expose the map name while you play, so the app *learns* it: the first
-  time you play a map it reads the name from the replay the game saves afterwards, and from then on
-  it recognises that map in the first seconds of a battle. (Needs replay auto-save, which is on by default.)
-- **Team placement (Windows)** – reads the English scoreboard's "My place in the team" label
-  automatically when it is visible. Open the scoreboard normally; there is nothing to type.
-  The card labels this **last seen**, hides it after 90 seconds, and clears it between battles.
-  War Thunder's local web interface does not provide live scoreboard ranks, so the app cannot
-  update placement while the scoreboard is hidden and never estimates it from kills or score.
-- **Lineup seen (Windows)** – automatically recognises vehicle names on visible hangar or spawn
-  cards. It shows the vehicles it could read, so obscured or unreadable cards may be missing.
-  It discards a previous lineup if you spawn a vehicle that isn't in it, and expires it after
-  30 minutes without a new reading. Names use the public vehicle-name datamine, cached weekly.
-- **Used (Windows)** – automatically lists distinct vehicles you've driven or flown in the current
-  battle, using the game's local telemetry. It starts fresh for each battle.
+- **BR** – the battle rating you are playing at: the top rating printed on your lineup's cards.
+  (Until the lineup has been seen, the highest-rated vehicle you have spawned.)
+- **Map** – read from the game's own loading / respawn screen ("Realistic Battles, [Domination]
+  Aral Sea"), so it is right from the first seconds of a battle and uses the in-game name.
+  If that screen was never seen (app started mid-battle, game not in front), the app falls back to
+  recognising the minimap of maps it has seen before.
+- **Lineup** – the vehicles on the respawn screen's card strip, in crew-slot order. Each name is
+  checked against the battle rating printed on its card, so a misread letter can't turn it into a
+  different vehicle. The 2500 SP nuclear-strike aircraft the game lends everyone is left out.
+  Before the respawn screen has been seen, the card shows `Played:` with the vehicles you spawned.
+- **Playing for** – how long you have been playing: in a battle, or using the game window. It
+  keeps counting through the hangar and queue, and starts over after 20 minutes away from the game.
+  A game left open in the background doesn't count.
+- **Team place** – when you leave or finish a battle the game shows "My place in the team: N".
+  The app reads that and the idle card shows `Idle · Last battle: #3 on team on Aral Sea` for the
+  next ten minutes. There is no live place *during* a battle yet: the game's local web page has no
+  scoreboard, and reading the Tab scoreboard off the screen is not implemented.
 
-Screen reading works only while the English-language game window is visible and in the foreground.
-It uses Windows' built-in, offline text recognition every two seconds; images are kept in memory
-and are never saved or uploaded. Only recognised placement and vehicle names go to your status card.
-An installed Windows OCR language is required; if unavailable, telemetry and used vehicles still work.
+Screen reading (map, lineup, team place) works while the English-language game window is in
+front. It uses Windows' built-in, offline text recognition every two seconds on a picture of the
+game window that stays in memory and is thrown away – nothing is saved or uploaded except the few
+words that go on your card. If Windows has no OCR language installed, BR and play time still work.
 Long lineups are shortened with a `+N` count to fit SocialTap's 256-character subtitle.
 
 On a Mac? See [mac/](mac/README.md).
 
 ## Is this safe with BattlEye / Easy Anti-Cheat?
 
-The Windows app reads three sources:
+The Windows app reads four things, all from the outside:
 
-1. Reads `http://127.0.0.1:8111` – War Thunder's own built-in local web page (the official
+1. `http://127.0.0.1:8111` – War Thunder's own built-in local web page (the official
    "browser map"), using ordinary HTTP requests like a web browser would.
-2. Reads the header of replay files the game has already saved to disk.
-3. Uses offline Windows OCR to read the visible game window's scoreboard and vehicle cards.
+2. The header of replay files the game has already saved to disk.
+3. A plain screenshot of the game window (the same kind any screenshot or streaming tool takes),
+   read with offline Windows OCR.
+4. The game window's title and whether it is in front, the way the taskbar sees it.
 
 It never reads game memory, injects into the game, sends game input, or changes game files.
 No promise can be made on Gaijin's behalf. Set `ReadGameScreen` to `false` in `src/Config.cs`
@@ -79,14 +82,14 @@ Edit `src/Config.cs`, then re-run `install.ps1`:
 
 | Setting                  | Default   | Meaning                                                        |
 | ------------------------ | --------- | -------------------------------------------------------------- |
-| `BrMode`                 | `RB`      | Which rating to show: `AB`, `RB` or `SB`                       |
+| `BrMode`                 | `RB`      | Rating to show until the game mode is read from the screen: `AB`, `RB` or `SB` |
 | `Visibility`             | `friends` | `friends` or `all` (any signed-in SocialTap user)              |
 | `ShowIdleWhenGameClosed` | `false`   | `true` keeps an "Idle" card up even when the game is closed    |
-| `SessionGapMinutes`      | `20`      | Hangar time after which "Playing for" starts over              |
+| `SessionGapMinutes`      | `20`      | Time away from the game after which "Playing for" starts over  |
 | `BackgroundPhoto`        | Steam art | Public HTTPS image shown behind the card                       |
-| `ReadGameScreen`         | `true`    | Offline automatic reading of the visible scoreboard and lineup (Windows) |
+| `ReadGameScreen`         | `true`    | Offline reading of map, lineup and team place from the game window (Windows) |
 | `ScreenReadSeconds`      | `2`       | Interval between game-screen reads (Windows)                    |
-| `PlacementMaxAgeSeconds` | `90`      | How long to keep the last observed team rank (Windows)          |
+| `LastResultMinutes`      | `10`      | How long "Last battle: #3 on team" stays on the idle card       |
 
 ## How it's organised
 
@@ -95,12 +98,16 @@ src/
   Program.cs       tray icon, menu, background loop
   Tracker.cs       battle/idle state and when to publish
   Telemetry.cs     reads the game's local web page
-  GameScreen.cs    offline Windows OCR of the foreground game window
-  ScreenParser.cs recognises placement labels and vehicle-card names
-  BattleDetails.cs battle placement, observed lineup, and vehicles used
-  VehicleNames.cs public vehicle-name lookup, cached weekly
+  GameWindow.cs    window title / in-front / last-input checks (play time, battle vs test drive)
+  GameScreen.cs    screenshot of the game window + offline Windows OCR
+  ScreenParser.cs  finds the map header and the vehicle cards in the recognised text
+  VehicleIndex.cs  matches card text to real vehicles, checked against the card's rating
+  Scoreboard.cs    team place from the in-battle scoreboard (not implemented yet)
+  BattleDetails.cs what is known about the current battle: map, lineup, place, vehicles played
+  VehicleNames.cs  public vehicle-name lookup, cached weekly
+  MapNames.cs      internal map ids → in-game map names, cached weekly
   BrTable.cs       vehicle → battle rating lookup (public datamine, cached weekly)
-  MapLearner.cs    minimap fingerprinting + map names from replays
+  MapLearner.cs    minimap fingerprinting + map ids from replays (fallback for the map)
   SocialTap.cs     SocialTap integration-status API
   OAuth.cs         "Connect to SocialTap" login (authorization code + PKCE)
   Util.cs          paths, logging, HTTP
@@ -109,13 +116,20 @@ src/
 build.ps1 / install.ps1 / uninstall.ps1
 ```
 
-App data (log, BR cache, learned maps) lives in `%LOCALAPPDATA%\WarThunderSocialTap`.
+App data (log, saved login, caches, learned maps) lives in `%LOCALAPPDATA%\WarThunderSocialTap`.
+
+> **If you install from inside an AI coding assistant or another Microsoft Store app:** those run
+> programs in a private copy of AppData and the registry, so a normal "start with Windows" entry
+> written from there silently never reaches Windows. `install.ps1` handles this: it writes and
+> verifies the startup entry through WMI, launches the app through Explorer so it runs as an
+> ordinary program, and the app adopts any login / learned maps left in such a private copy.
 
 ## Verification
 
-Run `powershell -ExecutionPolicy Bypass -File tests/run.ps1` for parser, battle-state, card-length,
-and real Windows OCR checks. These use generated test images and example credentials, and do not
-capture the desktop or publish a status card.
+Run `powershell -ExecutionPolicy Bypass -File tests/run.ps1` for the map-header, vehicle-card,
+battle-state, card-length and real Windows OCR checks. The vehicle-card samples are what Windows OCR
+really produced on a 1920×1080 respawn screen. The tests use a drawn test image and example
+credentials; they do not capture the desktop or publish a status card.
 
 Vehicle ratings come from the community [War Thunder Datamine](https://github.com/gszabi99/War-Thunder-Datamine).
 This project is not affiliated with Gaijin Entertainment or SocialTap.

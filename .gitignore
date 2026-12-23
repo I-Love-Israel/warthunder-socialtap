@@ -4,3 +4,4 @@ mac/config.json
 
 # Build output
 dist/
+tools/

@@ -19,6 +19,7 @@ namespace WarThunderSocialTap
                 if (!first) return; // already running in the tray
                 ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
                 ServicePointManager.Expect100Continue = false;
+                GameWindow.UseRealPixels();
                 Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e) { Log.Write("UI error: " + e.Exception); };
                 Application.EnableVisualStyles();
                 Application.Run(new TrayApp());
@@ -96,6 +97,7 @@ namespace WarThunderSocialTap
             Log.Write("App started" + (SocialTap.DryRun ? " (not connected to SocialTap yet - nothing will be sent)" : ""));
             BrTable.Load();
             MapLearner.Load();
+            MapNames.Load();
             VehicleNames.Load();
             GameScreen.Start();
             while (true)

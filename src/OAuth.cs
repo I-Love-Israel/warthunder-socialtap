@@ -18,6 +18,13 @@ namespace WarThunderSocialTap
     /// </summary>
     static class OAuth
     {
+        internal static string DeviceName(string value)
+        {
+            string name = System.Text.RegularExpressions.Regex.Replace(value ?? "", @"[^A-Za-z0-9._()-]+", " ").Trim();
+            if (name.Length > 64) name = name.Substring(0,64).TrimEnd();
+            return System.Text.RegularExpressions.Regex.IsMatch(name,"[A-Za-z0-9]") ? name : "Windows PC";
+        }
+
         // Register exactly this as the callback / redirect URL of your SocialTap OAuth client.
         public const string RedirectUri = "http://127.0.0.1:8765/callback";
         const int Port = 8765;
@@ -50,7 +57,8 @@ namespace WarThunderSocialTap
             string verifier = Base64Url(RandomBytes(32));
             string challenge;
             using (SHA256 sha = SHA256.Create()) challenge = Base64Url(sha.ComputeHash(Encoding.ASCII.GetBytes(verifier)));
-            string state = Base64Url(RandomBytes(16));
+            // SocialTap rejects the shorter 22-character value as invalid_request.
+            string state = Base64Url(RandomBytes(32));
 
             var listener = new TcpListener(IPAddress.Loopback, Port);
             try { listener.Start(); }
@@ -65,7 +73,8 @@ namespace WarThunderSocialTap
                              "&scope=" + Uri.EscapeDataString(Scope) +
                              "&state=" + state +
                              "&code_challenge=" + challenge +
-                             "&code_challenge_method=S256";
+                             "&code_challenge_method=S256" +
+                             "&device_name=" + Uri.EscapeDataString(DeviceName(Environment.MachineName));
                 if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WTST_NO_BROWSER"))) Process.Start(url);
                 else Log.Write("Authorize URL: " + url);
                 Log.Write("Login started - waiting for SocialTap to redirect back");
@@ -80,17 +89,23 @@ namespace WarThunderSocialTap
                         Dictionary<string, string> q = ReadCallback(client);
                         string page;
                         if (q == null) page = "Nothing to see here.";
+                        else if (!q.ContainsKey("state") || q["state"] != state) page = "This login link is out of date. Start again from the tray icon.";
                         else if (q.ContainsKey("error"))
                         {
                             error = "SocialTap said: " + q["error"] + (q.ContainsKey("error_description") ? " - " + q["error_description"] : "");
                             page = "Login was not completed. You can close this tab.";
                         }
-                        else if (!q.ContainsKey("state") || q["state"] != state) page = "This login link is out of date. Start again from the tray icon.";
-                        else if (!q.ContainsKey("code")) page = "No code received. Start again from the tray icon.";
+                        else if (!q.ContainsKey("code") || string.IsNullOrEmpty(q["code"])) page = "No code received. Start again from the tray icon.";
                         else
                         {
                             code = q["code"];
-                            page = "Connected! War Thunder will now show on your SocialTap profile. You can close this tab.";
+                            try { error = ExchangeCode(clientId, code, verifier); }
+                            catch (Exception ex)
+                            {
+                                Log.Write("Token exchange error: " + ex.Message);
+                                error = "Could not finish sign-in. Please try again from the tray icon.";
+                            }
+                            page = error ?? "Connected! War Thunder will now show on your SocialTap profile. You can close this tab.";
                         }
                         Respond(client, page);
                     }
@@ -100,7 +115,11 @@ namespace WarThunderSocialTap
 
             if (error != null) return error;
             if (code == null) return "Timed out waiting for the SocialTap login.";
+            return null;
+        }
 
+        static string ExchangeCode(string clientId, string code, string verifier)
+        {
             string form = "grant_type=authorization_code" +
                           "&code=" + Uri.EscapeDataString(code) +
                           "&redirect_uri=" + Uri.EscapeDataString(RedirectUri) +
@@ -133,7 +152,8 @@ namespace WarThunderSocialTap
                 while ((line = reader.ReadLine()) != null && line.Length > 0) { } // skip headers
                 if (first == null) return null;
                 string[] parts = first.Split(' ');
-                if (parts.Length < 2 || !parts[1].StartsWith("/callback")) return null;
+                if (parts.Length < 2 || parts[0] != "GET" ||
+                    (parts[1] != "/callback" && !parts[1].StartsWith("/callback?", StringComparison.Ordinal))) return null;
                 var q = new Dictionary<string, string>();
                 int qm = parts[1].IndexOf('?');
                 if (qm < 0) return q;
@@ -159,6 +179,7 @@ namespace WarThunderSocialTap
                 byte[] head = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " +
                                                       body.Length + "\r\nConnection: close\r\n\r\n");
                 NetworkStream s = client.GetStream();
+                s.WriteTimeout = 5000;
                 s.Write(head, 0, head.Length);
                 s.Write(body, 0, body.Length);
                 s.Flush();

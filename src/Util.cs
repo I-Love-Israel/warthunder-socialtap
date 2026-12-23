@@ -18,7 +18,53 @@ namespace WarThunderSocialTap
             if (string.IsNullOrEmpty(d))
                 d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WarThunderSocialTap");
             Directory.CreateDirectory(d);
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WTST_DATA_DIR"))) AdoptSandboxData(d);
             return d;
+        }
+
+        // Apps installed from the Microsoft Store (including AI coding assistants) run programs in a
+        // private copy of AppData. If this app was first started from one of those, its saved login
+        // and learned maps ended up in that private copy. Bring them over once so nothing is lost
+        // when the app is started normally by Windows.
+        static void AdoptSandboxData(string dataDir)
+        {
+            try
+            {
+                string packages = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages");
+                if (!Directory.Exists(packages)) return;
+                foreach (string package in Directory.GetDirectories(packages))
+                {
+                    string old = Path.Combine(package, @"LocalCache\Local\WarThunderSocialTap");
+                    if (!Directory.Exists(old)) continue;
+                    foreach (string name in new string[] { "tokens.dat", "br-cache2.tsv", "vehicle-names.tsv", "map-names.tsv", "session.dat" })
+                    {
+                        string from = Path.Combine(old, name), to = Path.Combine(dataDir, name);
+                        if (!File.Exists(from)) continue;
+                        if (!File.Exists(to) || (name == "tokens.dat" && File.GetLastWriteTimeUtc(from) > File.GetLastWriteTimeUtc(to).AddSeconds(2)))
+                            File.Copy(from, to, true);
+                    }
+                    // Learned maps are merged rather than replaced.
+                    string oldMaps = Path.Combine(old, "known-maps.tsv"), maps = Path.Combine(dataDir, "known-maps.tsv");
+                    if (File.Exists(oldMaps))
+                    {
+                        var seen = new HashSet<string>();
+                        var merged = new List<string>();
+                        foreach (string file in new string[] { maps, oldMaps })
+                        {
+                            if (!File.Exists(file)) continue;
+                            foreach (string line in File.ReadAllLines(file))
+                            {
+                                int tab = line.IndexOf('\t');
+                                if (tab != 64 || !seen.Add(line.Substring(0, tab))) continue;
+                                merged.Add(line);
+                            }
+                        }
+                        int had = File.Exists(maps) ? File.ReadAllLines(maps).Length : 0;
+                        if (merged.Count > had) File.WriteAllLines(maps, merged.ToArray());
+                    }
+                }
+            }
+            catch { }
         }
 
         public static string In(string name) { return Path.Combine(DataDir, name); }

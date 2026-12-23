@@ -105,10 +105,11 @@ namespace WarThunderSocialTap
                 File.WriteAllText(StorePath, sb.ToString());
             }
             catch (Exception ex) { Log.Write("Could not save known maps: " + ex.Message); }
-            Log.Write("Learned map: " + name);
+            string shown = MapNames.Display(name);
+            Log.Write("Learned minimap of " + shown + (shown != name ? " (" + name + ")" : ""));
         }
 
-        /// <summary>Map name from the newest replay saved between the two times, or null.</summary>
+        /// <summary>Map id from the newest replay saved between the two times, or null. Show it with MapNames.Display.</summary>
         public static string FindReplayMap(DateTime from, DateTime to)
         {
             FileInfo best = null;
@@ -137,7 +138,7 @@ namespace WarThunderSocialTap
                 using (var fs = new FileStream(best.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                     n = fs.Read(buf, 0, buf.Length);
                 Match m = LevelPath.Match(Encoding.ASCII.GetString(buf, 0, n));
-                return m.Success ? PrettyName(m.Groups[1].Value) : null;
+                return m.Success ? m.Groups[1].Value.ToLowerInvariant() : null; // level id, e.g. "avg_egypt_sinai"
             }
             catch { return null; }
         }

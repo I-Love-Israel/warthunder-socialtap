@@ -14,11 +14,16 @@ namespace WarThunderSocialTap
     /// </summary>
     static class BrTable
     {
+        // Per vehicle: arcade, realistic, simulator, then the ratings aircraft get in ground battles
+        // (realistic, simulator). -1 = not listed.
+        const int Columns = 5;
+        static readonly string[] Keys = { "\"economicRankArcade\"", "\"economicRankHistorical\"", "\"economicRankSimulation\"",
+                                          "\"economicRankTankHistorical\"", "\"economicRankTankSimulation\"" };
         static volatile Dictionary<string, int[]> table = new Dictionary<string, int[]>();
         static DateTime nextAttempt = DateTime.MinValue;
         static int updating;
 
-        static string CachePath { get { return Paths.In("br-cache.tsv"); } }
+        static string CachePath { get { return Paths.In("br-cache2.tsv"); } }
 
         public static int Count { get { return table.Count; } }
 
@@ -31,8 +36,10 @@ namespace WarThunderSocialTap
                 foreach (string line in File.ReadAllLines(CachePath))
                 {
                     string[] p = line.Split('\t');
-                    if (p.Length != 4) continue;
-                    t[p[0]] = new int[] { int.Parse(p[1]), int.Parse(p[2]), int.Parse(p[3]) };
+                    if (p.Length != Columns + 1) continue;
+                    var ranks = new int[Columns];
+                    for (int i = 0; i < Columns; i++) ranks[i] = int.Parse(p[i + 1], CultureInfo.InvariantCulture);
+                    t[p[0]] = ranks;
                 }
                 table = t;
                 Log.Write("BR table loaded from cache: " + t.Count + " vehicles");
@@ -56,16 +63,44 @@ namespace WarThunderSocialTap
             th.Start();
         }
 
-        public static double? Lookup(string vehicleId)
+        /// <summary>Downloads the table now and waits for it (used by tests and tools).</summary>
+        public static void RefreshNow()
+        {
+            if (Interlocked.Exchange(ref updating, 1) == 1) return;
+            Download();
+        }
+
+        static double ToBr(int rank) { return Math.Round(rank / 3.0 + 1.0, 1); }
+
+        /// <summary>Every battle rating a vehicle has in any mode.</summary>
+        public static double[] Brs(string vehicleId)
+        {
+            int[] ranks;
+            if (vehicleId == null || !table.TryGetValue(vehicleId, out ranks)) return new double[0];
+            var result = new List<double>();
+            foreach (int rank in ranks)
+            {
+                if (rank < 0) continue;
+                double br = ToBr(rank);
+                if (!result.Contains(br)) result.Add(br);
+            }
+            return result.ToArray();
+        }
+
+        public static double? Lookup(string vehicleId) { return Lookup(vehicleId, null); }
+
+        /// <summary>Battle rating in the given mode ("AB", "RB", "SB"); null mode = the one set in Config.</summary>
+        public static double? Lookup(string vehicleId, string mode)
         {
             if (vehicleId == null) return null;
+            if (mode == null) mode = Config.BrMode;
             int[] ranks;
             if (!table.TryGetValue(vehicleId, out ranks)) return null;
-            int idx = Config.BrMode == "AB" ? 0 : (Config.BrMode == "SB" ? 2 : 1);
+            int idx = mode == "AB" ? 0 : (mode == "SB" ? 2 : 1);
             int rank = ranks[idx];
             if (rank < 0) rank = ranks[1];
             if (rank < 0) return null;
-            return Math.Round(rank / 3.0 + 1.0, 1);
+            return ToBr(rank);
         }
 
         static void Download()
@@ -95,13 +130,12 @@ namespace WarThunderSocialTap
                             Commit(t, current, ranks);
                             int q = trimmed.IndexOf('"', 1);
                             current = q > 1 ? trimmed.Substring(1, q - 1).ToLowerInvariant() : null;
-                            ranks = new int[] { -1, -1, -1 };
+                            ranks = new int[] { -1, -1, -1, -1, -1 };
                         }
                         else if (indent == 4 && current != null && trimmed.StartsWith("\"economicRank"))
                         {
-                            if (trimmed.StartsWith("\"economicRankArcade\"")) ranks[0] = ParseValue(trimmed);
-                            else if (trimmed.StartsWith("\"economicRankHistorical\"")) ranks[1] = ParseValue(trimmed);
-                            else if (trimmed.StartsWith("\"economicRankSimulation\"")) ranks[2] = ParseValue(trimmed);
+                            for (int i = 0; i < Columns; i++)
+                                if (trimmed.StartsWith(Keys[i])) ranks[i] = ParseValue(trimmed);
                         }
                     }
                     Commit(t, current, ranks);
@@ -111,7 +145,11 @@ namespace WarThunderSocialTap
 
                 var sb = new StringBuilder();
                 foreach (KeyValuePair<string, int[]> kv in t)
-                    sb.Append(kv.Key).Append('\t').Append(kv.Value[0]).Append('\t').Append(kv.Value[1]).Append('\t').Append(kv.Value[2]).Append('\n');
+                {
+                    sb.Append(kv.Key);
+                    foreach (int rank in kv.Value) sb.Append('\t').Append(rank.ToString(CultureInfo.InvariantCulture));
+                    sb.Append('\n');
+                }
                 File.WriteAllText(CachePath, sb.ToString());
                 table = t;
                 Log.Write("BR table updated: " + t.Count + " vehicles");

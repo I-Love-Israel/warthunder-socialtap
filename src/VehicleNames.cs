@@ -73,12 +73,54 @@ namespace WarThunderSocialTap
         {
             if (string.IsNullOrEmpty(id)) return null;
             string name;
-            if (names.TryGetValue(id, out name)) return name;
+            if (names.TryGetValue(id, out name))
+            {
+                name = Clean(name);
+                if (name.Length > 0) return name;
+            }
             int first = id.IndexOf('_');
             return (first >= 0 ? id.Substring(first + 1) : id).Replace('_', ' ').ToUpperInvariant();
         }
 
+        /// <summary>
+        /// Removes the game's icon glyphs (nation flags, premium/squadron markers) that sit in front of
+        /// some names and show up as boxes or odd symbols anywhere outside the game.
+        /// </summary>
+        public static string Clean(string name)
+        {
+            if (name == null) return "";
+            var result = new StringBuilder();
+            foreach (char c in name)
+            {
+                bool keep = (c >= ' ' && c <= '~') || (c >= 'À' && c <= 'ɏ') || (c >= 'Ѐ' && c <= 'ӿ');
+                if (keep) result.Append(c);
+            }
+            return result.ToString().Trim();
+        }
+
+        /// <summary>
+        /// True if this is one of the aircraft the game lends to everyone for a nuclear strike at
+        /// top tier (2500 SP). It appears at the end of the vehicle strip but is not in your lineup.
+        /// </summary>
+        public static bool IsNukeCarrier(string cleanName)
+        {
+            foreach (KeyValuePair<string, string> pair in names)
+                if (pair.Key.EndsWith("_killstreak", StringComparison.Ordinal) && Clean(pair.Value) == cleanName) return true;
+            return false;
+        }
+
+        /// <summary>True for a real vehicle, false for placeholders the game reports while loading.</summary>
+        public static bool IsRealVehicle(string id)
+        {
+            if (string.IsNullOrEmpty(id) || id.StartsWith("dummy", StringComparison.Ordinal)) return false;
+            string name = Display(id);
+            foreach (char c in name) if (char.IsLetterOrDigit(c)) return true;
+            return false;
+        }
+
         public static Dictionary<string, string> All { get { return names; } }
+
+        internal static void Use(Dictionary<string, string> table) { names = table; } // for tests
 
         internal static string Compact(string text)
         {
@@ -86,9 +128,15 @@ namespace WarThunderSocialTap
             foreach (char c in text.ToUpperInvariant())
             {
                 if (!char.IsLetterOrDigit(c)) continue;
-                // Windows OCR commonly reads M1A1 as MIAI. Apply the same folding to
-                // recognised text and the dictionary, including O/0 and lower-case l.
-                result.Append(c == 'I' || c == 'L' ? '1' : (c == 'O' ? '0' : c));
+                // Windows OCR commonly reads M1A1 as MIAI and 2S38 as 2538. Apply the same folding
+                // of look-alike characters to recognised text and to the dictionary.
+                char folded = c;
+                if (c == 'I' || c == 'L') folded = '1';
+                else if (c == 'O') folded = '0';
+                else if (c == 'S') folded = '5';
+                else if (c == 'Z') folded = '2';
+                else if (c == 'B') folded = '8';
+                result.Append(folded);
             }
             return result.ToString();
         }

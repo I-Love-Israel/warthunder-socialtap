@@ -2,5 +2,9 @@
   "client_id": "",
   "br_mode": "RB",
   "visibility": "friends",
-  "show_idle_when_game_closed": false
+  "show_idle_when_game_closed": false,
+  "read_game_screen": true,
+  "screen_read_seconds": 3,
+  "last_result_minutes": 10,
+  "game_dir": ""
 }

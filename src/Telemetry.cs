@@ -8,7 +8,6 @@ namespace WarThunderSocialTap
         public bool Reachable;    // War Thunder is running
         public bool InBattle;     // a mission is loaded (battle or test drive)
         public string VehicleId;  // e.g. "us_m1_abrams", null when not in a vehicle
-        public string MissionKey; // map generation changes even if two missions have no idle tick
     }
 
     /// <summary>
@@ -20,7 +19,6 @@ namespace WarThunderSocialTap
         static readonly string Base = InitBase();
         static readonly Regex ValidTrue = new Regex("\"valid\"\\s*:\\s*true", RegexOptions.Compiled);
         static readonly Regex TypeField = new Regex("\"type\"\\s*:\\s*\"([^\"]+)\"", RegexOptions.Compiled);
-        static readonly Regex GenerationField = new Regex("\"map_generation\"\\s*:\\s*(\\d+)", RegexOptions.Compiled);
 
         static string InitBase()
         {
@@ -40,11 +38,6 @@ namespace WarThunderSocialTap
             // in the hangar they stay "valid" and report the vehicle parked there.)
             HttpResult map = Http.Get(Base + "/map_info.json", 2500);
             snap.InBattle = map.Status == 200 && ValidTrue.IsMatch(map.Body);
-            if (snap.InBattle)
-            {
-                Match generation = GenerationField.Match(map.Body);
-                if (generation.Success) snap.MissionKey = generation.Groups[1].Value;
-            }
 
             if (snap.InBattle && ind.Status == 200 && ValidTrue.IsMatch(ind.Body))
             {
